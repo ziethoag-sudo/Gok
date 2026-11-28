@@ -1,3 +1,6 @@
+// Thay bằng User ID Discord của bạn (và nhớ join discord.gg/lanyard)
+const DISCORD_USER_ID = 'DISCORD_USER_ID_CUA_BAN';
+
 const playlist = [    
     { src: 'https://cdn.discordapp.com/attachments/1415992416414203930/1504519234871361677/bounce_i_just_wanna_dance_S2DLrhb-078.mp3?ex=6a07483a&is=6a05f6ba&hm=f2d47007c4e1c771494de969ce1d880131a18e08d1d23c861bb369ee9fa7b140&', title: 'bounce (i just wanna dance)', artist: 'фрози', art: 'https://cdn.discordapp.com/attachments/1415992416414203930/1504519254656155828/F8js0U0T9ZVvMNWagDCtaNtMbDdUlGS5L1-1CsANneQzMIgVfvyxKNGrCHjJz85nKcbTBBb-9DsMEcS2w544-h544-l90-rj.png?ex=6a07483e&is=6a05f6be&hm=b17b0674297976235ec7902574ffd821998a9f57b68edeb3bd950d7810a3112e&' },
     { src: 'https://cdn.discordapp.com/attachments/1415992416414203930/1504309791504203806/Stephen_Sanchez_Em_Beihold_-_Until_I_Found_You_Em_Beihold_Version.mp3?ex=6a06852b&is=6a0533ab&hm=3be437a0aa310f63db36a6de5c544660b057700b1dcd6b52677d565aa60355c4&', title: "Until I Found You (Em Beihold Version)", artist: 'Stephen Sanchez · Em Beihold', art: 'https://cdn.discordapp.com/attachments/1415992416414203930/1504309794440482878/1650603861343_300.png?ex=6a06852b&is=6a0533ab&hm=3c6ccfcb12d02dade40872517dbcdae60c97701f816388704aa99e75e7d2347b&' },
@@ -185,6 +188,7 @@ function initIntroScreen() {
             initCursorGlow();
             initSpotifyNowPlaying();
             initTopTracks();
+            initDiscordPresence(DISCORD_USER_ID);
         }, 100);
     });
     
@@ -493,3 +497,80 @@ async function initTopTracks() {
     }
 }
 
+
+
+function initDiscordPresence(userId) {
+    const box = document.getElementById('discordStatus');
+    const dot = document.getElementById('discordDot');
+    const statusText = document.getElementById('discordStatusText');
+    const custom = document.getElementById('discordCustom');
+    const act = document.getElementById('discordActivity');
+    const actImg = document.getElementById('discordActivityImg');
+    const actName = document.getElementById('discordActivityName');
+    const actDetails = document.getElementById('discordActivityDetails');
+    const actState = document.getElementById('discordActivityState');
+    if (!box || !userId || userId === 'DISCORD_USER_ID_CUA_BAN') return;
+
+    const labels = { online: 'online', idle: 'idle', dnd: 'do not disturb', offline: 'offline' };
+    let ws, heartbeat;
+
+    function activityImage(a, presence) {
+        if (a.id === 'spotify:1' && presence.spotify) return presence.spotify.album_art_url;
+        const img = a.assets && a.assets.large_image;
+        if (!img) return '';
+        if (img.startsWith('mp:')) return 'https://media.discordapp.net/' + img.replace('mp:', '');
+        return `https://cdn.discordapp.com/app-assets/${a.application_id}/${img}.png`;
+    }
+
+    function render(p) {
+        box.style.display = 'block';
+
+        const s = p.discord_status || 'offline';
+        dot.className = 'discord-dot ' + s;
+        statusText.textContent = labels[s] || s;
+
+        // Custom status (type 4)
+        const cs = (p.activities || []).find(a => a.type === 4);
+        if (cs && (cs.state || cs.emoji)) {
+            custom.textContent = (cs.emoji ? (cs.emoji.name || '') + ' ' : '') + (cs.state || '');
+            custom.style.display = 'block';
+        } else {
+            custom.style.display = 'none';
+        }
+
+        // Hoạt động đang làm (game, app, Spotify...)
+        const a = (p.activities || []).find(x => x.type !== 4);
+        if (a) {
+            const src = activityImage(a, p);
+            actImg.style.display = src ? 'block' : 'none';
+            if (src) actImg.src = src;
+            actName.textContent = a.name;
+            actDetails.textContent = a.details || '';
+            actState.textContent = a.state || '';
+            act.style.display = 'flex';
+        } else {
+            act.style.display = 'none';
+        }
+    }
+
+    function connect() {
+        ws = new WebSocket('wss://api.lanyard.rest/socket');
+
+        ws.onmessage = (e) => {
+            const msg = JSON.parse(e.data);
+            if (msg.op === 1) {
+                ws.send(JSON.stringify({ op: 2, d: { subscribe_to_id: userId } }));
+                heartbeat = setInterval(() => ws.send(JSON.stringify({ op: 3 })), msg.d.heartbeat_interval);
+            } else if (msg.op === 0) {
+                render(msg.d);
+            }
+        };
+
+        ws.onclose = () => {
+            clearInterval(heartbeat);
+            setTimeout(connect, 5000);
+        };
+    }
+
+    connect();
+}
