@@ -509,7 +509,7 @@ function initDiscordPresence(userId) {
     const actName = document.getElementById('discordActivityName');
     const actDetails = document.getElementById('discordActivityDetails');
     const actState = document.getElementById('discordActivityState');
-    if (!box || !userId || userId === 'DISCORD_USER_ID_CUA_BAN') return;
+    if (!box || !userId) return;
 
     const labels = { online: 'online', idle: 'idle', dnd: 'do not disturb', offline: 'offline' };
     let ws, heartbeat;
@@ -524,6 +524,15 @@ function initDiscordPresence(userId) {
 
     function render(p) {
         box.style.display = 'block';
+
+        // Đồng bộ avatar từ Discord
+        const du = p.discord_user;
+        const avatarEl = document.querySelector('.avatar');
+        if (du && du.avatar && avatarEl) {
+            const ext = du.avatar.startsWith('a_') ? 'gif' : 'png';
+            const url = `https://cdn.discordapp.com/avatars/${du.id}/${du.avatar}.${ext}?size=256`;
+            if (avatarEl.src !== url) avatarEl.src = url;
+        }
 
         const s = p.discord_status || 'offline';
         dot.className = 'discord-dot ' + s;
